@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>皮皮尿尿助手</title>
+<style>
+:root{--bg:#fbf6ef;--card:#fff;--ink:#2b211a;--mute:#7a6a5d;--line:#eadfd2;--acc:#e0763a;--acc2:#2f6f6a;--warn:#b9741a;--bad:#b8432f;--good:#2f7d4f}
+@media (prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c17;--ink:#f3ebe2;--mute:#b3a397;--line:#3a3029;--acc:#f08a4b;--acc2:#5fb3a9;--warn:#e3a547;--bad:#e06a54;--good:#5fc08a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0;font-weight:600}
+h2{font-size:17px;margin:0 0 10px;font-weight:600}
+.pill{padding:6px 14px;border-radius:999px;background:var(--line);font-size:15px;font-weight:600}
+.pill.warn{background:var(--warn);color:#fff}.pill.good{background:var(--good);color:#fff}.pill.bad{background:var(--bad);color:#fff}
+main{display:grid;gap:16px;padding:16px 18px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:820px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cam{position:relative;background:#000;border-radius:10px;overflow:hidden;min-height:200px}
+.cam video{display:block;width:100%;height:auto}
+.cam canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;text-align:center;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.sec{background:var(--acc2);border-color:var(--acc2);color:#fff}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button.on{outline:2px solid var(--acc)}
+.meter{height:10px;background:var(--line);border-radius:5px;position:relative;overflow:hidden;margin-top:4px}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--acc2);width:0}
+.meter b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.small{font-size:13px;color:var(--mute)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.big div{background:var(--bg);border-radius:10px;padding:8px 4px}
+.big strong{display:block;font-size:34px;line-height:1.1}
+.ev{border-top:1px solid var(--line);padding:10px 0}
+.ev .top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.ev time{font-weight:600;font-variant-numeric:tabular-nums}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--line)}
+.tag.wrong{text-decoration:line-through}
+.thumbs{display:flex;gap:6px;margin-top:6px}
+.thumbs figure{margin:0;flex:1;max-width:160px}.thumbs img{width:100%;border-radius:6px;display:block}
+.thumbs figcaption{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+label.set{display:block;margin:10px 0}
+label.set span{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:32px}
+select{font-size:16px;min-height:40px;width:100%;border-radius:8px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+ol{padding-left:20px;margin:8px 0}
+#flash{position:fixed;inset:0;background:var(--acc);opacity:0;pointer-events:none;transition:opacity .5s}
+#flash.show{opacity:.55;transition:none}
+#dim{position:fixed;inset:0;background:#000;opacity:.93;display:none;color:#666;align-items:flex-end;justify-content:center;padding:30px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>皮皮尿尿助手</h1>
+  <span id="st" class="pill">还没开始</span>
+</header>
+
+<main>
+<section>
+  <div class="card">
+    <div class="cam" id="camWrap">
+      <video id="v" playsinline muted autoplay></video>
+      <canvas id="ov"></canvas>
+      <div id="ph">点“开始”打开摄像头，然后把画面对准尿垫</div>
+    </div>
+    <div class="row">
+      <button class="main" id="startBtn">开始</button>
+      <button id="roiBtn">框选尿垫</button>
+      <button id="flipBtn">换摄像头</button>
+      <button id="dimBtn">暗屏</button>
+    </div>
+    <div style="margin-top:12px">
+      <div class="small">画面动静（超过中线 = 有狗在垫子上）</div>
+      <div class="meter"><i id="mBar"></i><b></b></div>
+      <div class="small" id="last" style="margin-top:8px">上次判断：还没有</div>
+    </div>
+  </div>
+
+</section>
+
+<section>
+  <div class="card">
+    <h2>今天</h2>
+    <div class="big">
+      <div><strong id="cHome">0</strong>家里尿</div>
+      <div><strong id="cOut">0</strong>出门尿</div>
+      <div><strong id="cAll">0</strong>合计</div>
+    </div>
+    <p class="small" id="cPoop" style="margin:8px 0 0">便便：家里 0 · 出门 0</p>
+    <div class="row">
+      <button class="main" id="treatBtn">叮咚奖励</button>
+      <button class="sec" id="outPee">出门尿了</button>
+      <button class="sec" id="outPoop">出门便便</button>
+      <button id="missPee">补记：家里尿了</button>
+    </div>
+    <p class="small">“叮咚奖励”只放提示音，零食先由你手递。头几天可以多按，让皮皮知道叮咚 = 有零食。</p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>今天的记录</h2>
+    <p class="small">机器判断错了就点下面的按钮改正。这些标注以后可以用来训练更准的模型。</p>
+    <div id="list"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>最近 7 天</h2>
+    <table><thead><tr><th>日期</th><th>家里尿</th><th>出门尿</th><th>尿合计</th><th>便便</th></tr></thead><tbody id="week"></tbody></table>
+    <p class="small">家里的次数是机器记的；出门的次数要你点按钮补记。给兽医看趋势时很有用。</p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <details>
+      <summary>设置和灵敏度</summary>
+      <label class="set"><span>奖励模式</span>
+        <select id="s_mode"><option value="pee">尿了才奖励</option><option value="step">站上垫子就奖励（初学）</option></select>
+      </label>
+      <label class="set"><span>动静灵敏度 <b id="v_motion"></b></span><input type="range" id="s_motion" min="0.02" max="0.3" step="0.01"></label>
+      <p class="small">数字越小越灵敏。路过就误触发的话调大一点。</p>
+      <label class="set"><span>尿渍深浅门槛 <b id="v_dark"></b></span><input type="range" id="s_dark" min="6" max="40" step="1"></label>
+      <p class="small">尿了却没识别出来，就调小；没尿也说尿了，就调大。</p>
+      <label class="set"><span>尿渍最小面积（占尿垫 %） <b id="v_minA"></b></span><input type="range" id="s_minA" min="0.3" max="10" step="0.1"></label>
+      <label class="set"><span>超过多少 % 算“狗还在垫子上” <b id="v_maxA"></b></span><input type="range" id="s_maxA" min="15" max="70" step="1"></label>
+      <label class="set"><span>安静多少秒后开始判断 <b id="v_settle"></b></span><input type="range" id="s_settle" min="0.6" max="6" step="0.2"></label>
+      <label class="set"><span>两次奖励最少间隔（秒） <b id="v_cool"></b></span><input type="range" id="s_cool" min="10" max="300" step="5"></label>
+      <div class="row">
+        <button id="testSnd">测试声音</button>
+        <button id="exp">导出数据</button>
+        <button id="clr">清空记录</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <details>
+      <summary>第一次使用怎么设置</summary>
+      <ol>
+        <li>iPad 插上电。设置 → 显示与亮度 → 自动锁定 → 永不。</li>
+        <li>把 iPad 架高，斜着往下拍，整张尿垫都在画面里。</li>
+        <li>点“开始”，允许使用摄像头，应该能听到一声叮咚。听不到就检查侧边的静音开关和音量。</li>
+        <li>点“框选尿垫”，用手指在画面上拖出尿垫的范围，再点“完成框选”。</li>
+        <li>自己用手在垫子上晃几下，看动静条有没有超过中线；再滴一点水在垫子上，看会不会判断成“尿了”。</li>
+        <li>可选：设置 → 辅助功能 → 引导式访问，打开后在 Safari 里连按三下侧边按钮，防止页面被关掉。</li>
+      </ol>
+      <p class="small">记录只存在这台 iPad 的 Safari 里。换浏览器或清除网站数据会丢失，记得定期“导出数据”。</p>
+    </details>
+  </div>
+</section>
+</main>
+
+<div id="flash"></div>
+<div id="dim">轻点任意位置恢复亮度 · 仍在工作中</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='pipi-v1';
+const DEF={roi:{x:.2,y:.2,w:.6,h:.6},mode:'pee',motion:.06,dark:16,minA:1,maxA:35,settle:1.5,cool:45,facing:'environment'};
+let S=Object.assign({},DEF),E=[];
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o.s)S=Object.assign({},DEF,o.s);if(Array.isArray(o.e))E=o.e;}}catch(err){}
+
+function save(){
+  for(let tries=0;tries<5;tries++){
+    try{localStorage.setItem(KEY,JSON.stringify({s:S,e:E}));return;}
+    catch(err){let n=0;for(const ev of E){if(ev.b||ev.a){delete ev.b;delete ev.a;if(++n>=30)break;}}if(!n)return;}
+  }
+}
+
+const pad=n=>(n<10?'0':'')+n;
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
+const hhmm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes());};
+
+function setStatus(txt,cls){const el=$('st');el.textContent=txt;el.className='pill'+(cls?' '+cls:'');}
+
+/* ---------- sound (WAV in an <audio> element, so the silent switch does not mute it) ---------- */
+function makeWav(){
+  const sr=22050,n=Math.floor(sr*.65),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=i/sr,second=t>=.25,f=second?1320:880,lt=second?t-.25:t;const env=Math.min(1,lt*200)*Math.exp(-lt*6);
+    v.setInt16(44+i*2,Math.max(-1,Math.min(1,Math.sin(2*Math.PI*f*t)*env*.7))*32767,true);}
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+const au=new Audio(makeWav());au.preload='auto';
+function chime(){try{au.currentTime=0;const p=au.play();if(p&&p.catch)p.catch(()=>{});}catch(err){}}
+function flash(){const f=$('flash');f.classList.add('show');setTimeout(()=>f.classList.remove('show'),80);}
+function sendTreat(kind){/* 周二接上 ESP32 后，在这里通知零食机 */}
+
+/* ---------- camera + processing ---------- */
+const video=$('v'),ov=$('ov'),octx=ov.getContext('2d');
+const PW=96,PH=72;
+const pc=document.createElement('canvas');pc.width=PW;pc.height=PH;const pctx=pc.getContext('2d');
+const tc=document.createElement('canvas');tc.width=160;tc.height=120;const tcx=tc.getContext('2d');
+let stream=null,running=false,timer=null;
+let prev=null,bg=null,bgThumb=null,bgThumbTs=0,before=null,beforeThumb=null;
+let state='idle',hits=0,activeStart=0,calmSince=0,stepDone=false,cooldownUntil=0;
+let roiIdx=[],outIdx=[];
+
+function buildIdx(){
+  roiIdx=[];outIdx=[];const r=S.roi;
+  const x0=Math.floor(r.x*PW),x1=Math.ceil((r.x+r.w)*PW),y0=Math.floor(r.y*PH),y1=Math.ceil((r.y+r.h)*PH);
+  for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const i=y*PW+x;if(x>=x0&&x<x1&&y>=y0&&y<y1)roiIdx.push(i);else outIdx.push(i);}
+}
+function grab(){
+  pctx.drawImage(video,0,0,PW,PH);const d=pctx.getImageData(0,0,PW,PH).data;const g=new Float32Array(PW*PH);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;return g;
+}
+function thumb(){tcx.drawImage(video,0,0,160,120);return tc.toDataURL('image/jpeg',.6);}
+function frac(a,b,idx,t){if(!idx.length)return 0;let c=0;for(const i of idx)if(Math.abs(a[i]-b[i])>t)c++;return c/idx.length;}
+function recal(g,now){bg=g.slice();bgThumb=thumb();bgThumbTs=now;}
+
+function tick(){
+  if(!running||video.readyState<2||!roiIdx.length)return;
+  const g=grab(),now=Date.now();
+  if(!prev){prev=g;recal(g,now);return;}
+  const m=frac(g,prev,roiIdx,22),mo=frac(g,prev,outIdx,22);prev=g;
+  $('mBar').style.width=Math.min(100,m/(S.motion*2)*100)+'%';
+  if(m>.45&&mo>.45){state='idle';hits=0;recal(g,now);setStatus('光线变化，已重新校准','');draw();return;}
+  if(state==='idle'){
+    if(m>S.motion){
+      if(++hits>=2){state='active';activeStart=now;calmSince=0;stepDone=false;before=bg;beforeThumb=bgThumb;setStatus('皮皮在垫子上…','warn');}
+    }else{
+      hits=0;
+      if(m<S.motion/3){for(const i of roiIdx)bg[i]=bg[i]*.92+g[i]*.08;if(now-bgThumbTs>5000){bgThumb=thumb();bgThumbTs=now;}}
+    }
+  }else{
+    if(S.mode==='step'&&!stepDone&&now-activeStart>1500){stepDone=true;if(reward())addEvent({t:now,type:'step',src:'auto'});}
+    if(m<S.motion/2){if(!calmSince)calmSince=now;if(now-calmSince>S.settle*1000)evaluate(g,now);}else calmSince=0;
+    if(state==='active'&&now-activeStart>10*60000){state='idle';hits=0;recal(g,now);setStatus('等了太久，已重新校准','');}
+  }
+  draw();
+}
+
+function evaluate(g,now){
+  let sum=0;for(const i of roiIdx)sum+=before[i]-g[i];const mean=sum/roiIdx.length;
+  let dk=0,br=0;for(const i of roiIdx){const d=before[i]-g[i]-mean;if(d>S.dark)dk++;else if(d<-S.dark)br++;}
+  const dark=dk/roiIdx.length*100,bright=br/roiIdx.length*100;
+  const dur=Math.max(0,Math.round(((calmSince||now)-activeStart)/1000));
+  if(dark>S.maxA){calmSince=now;setStatus('垫子上还有东西，继续等…','warn');
+    $('last').textContent='正在判断：变化 '+dark.toFixed(1)+'%，像是皮皮还在垫子上';return;}
+  const st={dark:+dark.toFixed(1),bright:+bright.toFixed(1),dur:dur};
+  const after=thumb();
+  const isPee=dark>=S.minA&&bright<dark*.6;
+  state='idle';hits=0;bg=g.slice();bgThumb=after;bgThumbTs=now;
+  $('last').textContent='上次判断（'+hhmm(now)+'）：变深 '+st.dark+'% · 变亮 '+st.bright+'% · 停留约 '+dur+' 秒 → '+(isPee?'尿了':'没尿');
+  if(isPee){const ok=reward();addEvent({t:now,type:'pee',src:'auto',st:st,b:beforeThumb,a:after,rw:ok});setStatus(ok?'尿了！叮咚～':'尿了（间隔太短，没奖励）','good');}
+  else{if(dur>=2)addEvent({t:now,type:'visit',src:'auto',st:st,b:beforeThumb,a:after});setStatus('等待中','');}
+}
+
+function reward(){const now=Date.now();if(now<cooldownUntil)return false;cooldownUntil=now+S.cool*1000;chime();flash();sendTreat();return true;}
+
+function sizeOv(){const dpr=window.devicePixelRatio||1;ov.width=Math.round(ov.clientWidth*dpr);ov.height=Math.round(ov.clientHeight*dpr);draw();}
+function draw(){
+  const w=ov.width,h=ov.height;if(!w||!h)return;octx.clearRect(0,0,w,h);const r=S.roi;
+  const col=editing?'#ffffff':state==='active'?'#f0a53a':Date.now()<cooldownUntil?'#c78cff':'#5fd39a';
+  octx.lineWidth=Math.max(2,w/200);octx.strokeStyle=col;if(editing)octx.setLineDash([12,8]);else octx.setLineDash([]);
+  octx.strokeRect(r.x*w,r.y*h,r.w*w,r.h*h);
+  octx.fillStyle=col;octx.font=Math.round(w/32)+'px -apple-system,sans-serif';octx.fillText(editing?'拖动来框选尿垫':'尿垫区域',r.x*w+6,r.y*h+Math.round(w/28));
+}
+
+async function start(){
+  chime();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $('ph').textContent='这个网址打不开摄像头。网页必须用 https:// 开头的地址打开（比如 GitHub Pages）。';setStatus('打不开摄像头','bad');return;}
+  try{
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480}},audio:false});
+    video.srcObject=stream;await video.play();
+    running=true;prev=null;state='idle';hits=0;$('ph').style.display='none';
+    if(!timer)timer=setInterval(tick,200);
+    setTimeout(sizeOv,400);setStatus('等待中','');$('startBtn').textContent='重新开始';
+  }catch(err){$('ph').textContent='没能打开摄像头：'+(err&&err.name?err.name:'')+'。请在 设置 → Safari → 摄像头 里选“允许”，再刷新。';setStatus('打不开摄像头','bad');}
+}
+
+/* ---------- ROI editing ---------- */
+let editing=false,dragStart=null;
+const clamp=x=>Math.max(0,Math.min(1,x));
+function pos(e){const r=ov.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)};}
+$('roiBtn').addEventListener('click',()=>{
+  editing=!editing;ov.style.pointerEvents=editing?'auto':'none';
+  $('roiBtn').textContent=editing?'完成框选':'框选尿垫';$('roiBtn').classList.toggle('on',editing);
+  if(editing)setStatus('用手指拖出尿垫的范围','');else{buildIdx();save();prev=null;state='idle';setStatus(running?'等待中':'还没开始','');}
+  draw();
+});
+ov.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();dragStart=pos(e);S.roi={x:dragStart.x,y:dragStart.y,w:0,h:0};try{ov.setPointerCapture(e.pointerId);}catch(err){}draw();});
+ov.addEventListener('pointermove',e=>{if(!editing||!dragStart)return;e.preventDefault();const p=pos(e);
+  S.roi={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};draw();});
+ov.addEventListener('pointerup',()=>{if(!dragStart)return;dragStart=null;if(S.roi.w<.05||S.roi.h<.05)S.roi=Object.assign({},DEF.roi);buildIdx();save();draw();});
+
+/* ---------- events ---------- */
+const LABEL={pee:'家里尿',poop:'家里便便',visit:'上垫子没尿',step:'站上垫子（初学奖励）',outpee:'出门尿',outpoop:'出门便便',treat:'手动叮咚'};
+function addEvent(ev){
+  E.push(ev);let n=0;
+  for(let i=E.length-1;i>=0;i--){if(E[i].b){if(++n>150){delete E[i].b;delete E[i].a;}}}
+  save();render();
+}
+const live=ev=>ev.v!=='wrong';
+function counts(key){
+  const c={home:0,out:0,hp:0,op:0};
+  for(const ev of E){if(dayKey(ev.t)!==key||!live(ev))continue;
+    if(ev.type==='pee')c.home++;else if(ev.type==='outpee')c.out++;else if(ev.type==='poop')c.hp++;else if(ev.type==='outpoop')c.op++;}
+  return c;
+}
+function render(){
+  const today=dayKey(Date.now()),c=counts(today);
+  $('cHome').textContent=c.home;$('cOut').textContent=c.out;$('cAll').textContent=c.home+c.out;
+  $('cPoop').textContent='便便：家里 '+c.hp+' · 出门 '+c.op;
+  const rows=[];
+  for(let d=0;d<7;d++){const t=Date.now()-d*864e5,k=dayKey(t),x=counts(k),dt=new Date(t);
+    rows.push('<tr><td>'+(d===0?'今天':(dt.getMonth()+1)+'/'+dt.getDate())+'</td><td>'+x.home+'</td><td>'+x.out+'</td><td>'+(x.home+x.out)+'</td><td>'+(x.hp+x.op)+'</td></tr>');}
+  $('week').innerHTML=rows.join('');
+  const items=[];
+  for(let i=E.length-1;i>=0&&items.length<60;i--){
+    const ev=E[i];if(dayKey(ev.t)!==today)continue;
+    let btns='';
+    if(ev.src==='auto'&&ev.type!=='step'){
+      if((ev.orig||ev.type)==='pee')btns='<button class="sm'+(ev.v==='ok'?' on':'')+'" data-a="ok" data-i="'+i+'">对，尿了</button><button class="sm'+(ev.type==='poop'?' on':'')+'" data-a="poop" data-i="'+i+'">是便便</button><button class="sm'+(ev.v==='wrong'?' on':'')+'" data-a="wrong" data-i="'+i+'">误判</button>';
+      else btns='<button class="sm'+(ev.type==='pee'?' on':'')+'" data-a="pee" data-i="'+i+'">其实尿了</button><button class="sm'+(ev.type==='poop'?' on':'')+'" data-a="poop" data-i="'+i+'">其实便便</button><button class="sm'+(ev.type==='visit'?' on':'')+'" data-a="visit" data-i="'+i+'">确实没尿</button>';
+    }else btns='<button class="sm" data-a="del" data-i="'+i+'">删除</button>';
+    const st=ev.st?'<span class="small">变深 '+ev.st.dark+'% · 停留 '+ev.st.dur+' 秒'+(ev.type==='pee'&&ev.rw===false?' · 没奖励（间隔太短）':'')+'</span>':'';
+    const th=ev.b?'<div class="thumbs"><figure><img src="'+ev.b+'" alt="之前"><figcaption>之前</figcaption></figure><figure><img src="'+ev.a+'" alt="之后"><figcaption>之后</figcaption></figure></div>':'';
+    items.push('<div class="ev"><div class="top"><time>'+hhmm(ev.t)+'</time><span class="tag'+(ev.v==='wrong'?' wrong':'')+'">'+LABEL[ev.type]+'</span><span class="small">'+(ev.src==='auto'?'自动':'手动')+'</span>'+st+'</div>'+th+'<div class="row">'+btns+'</div></div>');
+  }
+  $('list').innerHTML=items.length?items.join(''):'<p class="small">今天还没有记录。</p>';
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const ev=E[+b.dataset.i];if(!ev)return;const a=b.dataset.a;
+  if(a==='del'){E.splice(+b.dataset.i,1);}
+  else if(a==='ok'){ev.type='pee';ev.v='ok';}
+  else if(a==='wrong'){ev.type=ev.orig||ev.type;ev.v='wrong';}
+  else{ev.orig=ev.orig||ev.type;ev.type=a;ev.v=a===ev.orig?'ok':'fix';}
+  save();render();
+});
+const manual=type=>()=>{addEvent({t:Date.now(),type:type,src:'manual'});};
+$('outPee').addEventListener('click',manual('outpee'));
+$('outPoop').addEventListener('click',manual('outpoop'));
+$('missPee').addEventListener('click',manual('pee'));
+$('treatBtn').addEventListener('click',()=>{chime();flash();sendTreat();addEvent({t:Date.now(),type:'treat',src:'manual'});});
+
+/* ---------- settings ---------- */
+const KEYS=['motion','dark','minA','maxA','settle','cool'];
+function initSettings(){
+  $('s_mode').value=S.mode;
+  for(const k of KEYS){$('s_'+k).value=S[k];$('v_'+k).textContent=S[k];}
+}
+$('s_mode').addEventListener('change',e=>{S.mode=e.target.value;save();});
+for(const k of KEYS)$('s_'+k).addEventListener('input',e=>{S[k]=parseFloat(e.target.value);$('v_'+k).textContent=S[k];save();});
+$('testSnd').addEventListener('click',()=>{chime();flash();});
+$('flipBtn').addEventListener('click',()=>{S.facing=S.facing==='environment'?'user':'environment';save();if(running)start();});
+$('startBtn').addEventListener('click',start);
+$('dimBtn').addEventListener('click',()=>{$('dim').style.display='flex';});
+$('dim').addEventListener('click',()=>{$('dim').style.display='none';});
+$('exp').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({exported:new Date().toString(),settings:S,events:E})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pipi-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();
+});
+let clrArmed=0;
+$('clr').addEventListener('click',()=>{
+  if(Date.now()-clrArmed<4000){E=[];save();render();$('clr').textContent='清空记录';clrArmed=0;return;}
+  clrArmed=Date.now();$('clr').textContent='再点一次确认清空';setTimeout(()=>{$('clr').textContent='清空记录';},4000);
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev=null;state='idle';}});
+window.addEventListener('resize',()=>setTimeout(sizeOv,200));
+window.addEventListener('orientationchange',()=>setTimeout(sizeOv,400));
+setInterval(render,60000);
+
+buildIdx();initSettings();render();
+}
+</script>
+</body>
+</html>
