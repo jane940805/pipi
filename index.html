@@ -155,9 +155,21 @@ ol{padding-left:20px;margin:8px 0}
 </section>
 </main>
 
+<p class="small" style="padding:0 18px 18px">版本 2</p>
 <div id="flash"></div>
 <div id="dim">轻点任意位置恢复亮度 · 仍在工作中</div>
 
+<script>
+(function(){
+  function show(msg){
+    var p=document.getElementById('ph'),s=document.getElementById('st');
+    if(p){p.style.display='flex';p.textContent='出错了：'+msg+'。请截图发给 Claude。';}
+    if(s){s.textContent='出错了';s.className='pill bad';}
+  }
+  window.addEventListener('error',function(e){show((e.message||'未知错误')+'（第 '+(e.lineno||'?')+' 行）');});
+  window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e.reason.message||e.reason));});
+})();
+</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -270,14 +282,25 @@ async function start(){
   chime();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     $('ph').textContent='这个网址打不开摄像头。网页必须用 https:// 开头的地址打开（比如 GitHub Pages）。';setStatus('打不开摄像头','bad');return;}
+  const ph=$('ph');ph.style.display='flex';ph.textContent='正在请求使用摄像头…（应该会弹出一个“允许”窗口）';setStatus('正在打开摄像头…','warn');
+  const slow=setTimeout(()=>{if(!stream)ph.textContent='10 秒了还没打开摄像头。如果没有弹出允许窗口：设置 → Safari → 摄像头，改成“询问”或“允许”，然后刷新页面。';},10000);
   try{
-    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480}},audio:false});
-    video.srcObject=stream;await video.play();
-    running=true;prev=null;state='idle';hits=0;$('ph').style.display='none';
+    clearTimeout(slow);
+    ph.textContent='摄像头已打开，正在显示画面…';
+    video.srcObject=stream;
+    try{const p=video.play();if(p&&p.catch)p.catch(()=>{});}catch(err){}
+    running=true;prev=null;state='idle';hits=0;
     if(!timer)timer=setInterval(tick,200);
-    setTimeout(sizeOv,400);setStatus('等待中','');$('startBtn').textContent='重新开始';
-  }catch(err){$('ph').textContent='没能打开摄像头：'+(err&&err.name?err.name:'')+'。请在 设置 → Safari → 摄像头 里选“允许”，再刷新。';setStatus('打不开摄像头','bad');}
+    $('startBtn').textContent='重新开始';
+    let waited=0;
+    const wait=setInterval(()=>{
+      waited+=250;
+      if(video.readyState>=2){clearInterval(wait);ph.style.display='none';sizeOv();setStatus('等待中','');}
+      else if(waited>=5000){clearInterval(wait);ph.textContent='摄像头打开了，但没有画面。请再点一次“重新开始”，或者点“换摄像头”试试。';setStatus('没有画面','bad');}
+    },250);
+  }catch(err){clearTimeout(slow);$('ph').textContent='没能打开摄像头：'+(err&&err.name?err.name:'')+'。请在 设置 → Safari → 摄像头 里选“允许”，再刷新。';setStatus('打不开摄像头','bad');}
 }
 
 /* ---------- ROI editing ---------- */
