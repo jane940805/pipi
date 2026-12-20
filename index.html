@@ -155,7 +155,7 @@ ol{padding-left:20px;margin:8px 0}
 </section>
 </main>
 
-<p class="small" style="padding:0 18px 18px">版本 2</p>
+<p class="small" style="padding:0 18px 18px">版本 3</p>
 <div id="flash"></div>
 <div id="dim">轻点任意位置恢复亮度 · 仍在工作中</div>
 
@@ -171,7 +171,8 @@ ol{padding-left:20px;margin:8px 0}
 })();
 </script>
 <script>
-{
+(function(){
+'use strict';
 const $=id=>document.getElementById(id);
 const KEY='pipi-v1';
 const DEF={roi:{x:.2,y:.2,w:.6,h:.6},mode:'pee',motion:.06,dark:16,minA:1,maxA:35,settle:1.5,cool:45,facing:'environment'};
@@ -396,7 +397,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeOv,400));
 setInterval(render,60000);
 
 buildIdx();initSettings();render();
-}
+})();
 </script>
 </body>
 </html>
