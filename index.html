@@ -81,6 +81,7 @@ ol{padding-left:20px;margin:8px 0}
     <div style="margin-top:12px">
       <div class="small">画面动静（超过中线 = 有狗在垫子上）</div>
       <div class="meter"><i id="mBar"></i><b></b></div>
+      <div class="small" id="live" style="margin-top:4px">实时：还没开始</div>
       <div class="small" id="last" style="margin-top:8px">上次判断：还没有</div>
     </div>
   </div>
@@ -122,7 +123,7 @@ ol{padding-left:20px;margin:8px 0}
       <label class="set"><span>奖励模式</span>
         <select id="s_mode"><option value="pee">尿了才奖励</option><option value="step">站上垫子就奖励（初学）</option></select>
       </label>
-      <label class="set"><span>动静灵敏度 <b id="v_motion"></b></span><input type="range" id="s_motion" min="0.02" max="0.3" step="0.01"></label>
+      <label class="set"><span>动静灵敏度 <b id="v_motion"></b></span><input type="range" id="s_motion" min="0.005" max="0.2" step="0.005"></label>
       <p class="small">数字越小越灵敏。路过就误触发的话调大一点。</p>
       <label class="set"><span>尿渍深浅门槛 <b id="v_dark"></b></span><input type="range" id="s_dark" min="6" max="40" step="1"></label>
       <p class="small">尿了却没识别出来，就调小；没尿也说尿了，就调大。</p>
@@ -155,7 +156,7 @@ ol{padding-left:20px;margin:8px 0}
 </section>
 </main>
 
-<p class="small" style="padding:0 18px 18px">版本 3</p>
+<p class="small" style="padding:0 18px 18px">版本 4</p>
 <div id="flash"></div>
 <div id="dim">轻点任意位置恢复亮度 · 仍在工作中</div>
 
@@ -175,9 +176,9 @@ ol{padding-left:20px;margin:8px 0}
 'use strict';
 const $=id=>document.getElementById(id);
 const KEY='pipi-v1';
-const DEF={roi:{x:.2,y:.2,w:.6,h:.6},mode:'pee',motion:.06,dark:16,minA:1,maxA:35,settle:1.5,cool:45,facing:'environment'};
+const DEF={ver:2,roi:{x:.2,y:.2,w:.6,h:.6},mode:'pee',motion:.02,dark:16,minA:1,maxA:35,settle:1.5,cool:45,facing:'environment'};
 let S=Object.assign({},DEF),E=[];
-try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o.s)S=Object.assign({},DEF,o.s);if(Array.isArray(o.e))E=o.e;}}catch(err){}
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o.s){S=Object.assign({},DEF,o.s);if(!o.s.ver||o.s.ver<2){S.motion=DEF.motion;S.ver=2;}}if(Array.isArray(o.e))E=o.e;}}catch(err){}
 
 function save(){
   for(let tries=0;tries<5;tries++){
@@ -209,7 +210,7 @@ function sendTreat(kind){/* 周二接上 ESP32 后，在这里通知零食机 */
 
 /* ---------- camera + processing ---------- */
 const video=$('v'),ov=$('ov'),octx=ov.getContext('2d');
-const PW=96,PH=72;
+const PW=160,PH=120;
 const pc=document.createElement('canvas');pc.width=PW;pc.height=PH;const pctx=pc.getContext('2d');
 const tc=document.createElement('canvas');tc.width=160;tc.height=120;const tcx=tc.getContext('2d');
 let stream=null,running=false,timer=null;
@@ -234,8 +235,9 @@ function tick(){
   if(!running||video.readyState<2||!roiIdx.length)return;
   const g=grab(),now=Date.now();
   if(!prev){prev=g;recal(g,now);return;}
-  const m=frac(g,prev,roiIdx,22),mo=frac(g,prev,outIdx,22);prev=g;
+  const m=frac(g,prev,roiIdx,18),mo=frac(g,prev,outIdx,18);prev=g;
   $('mBar').style.width=Math.min(100,m/(S.motion*2)*100)+'%';
+  $('live').textContent='实时：动静 '+(m*100).toFixed(1)+'%（门槛 '+(S.motion*100).toFixed(1)+'%）· '+(state==='active'?'认为有狗在垫子上':'认为垫子上没狗');
   if(m>.45&&mo>.45){state='idle';hits=0;recal(g,now);setStatus('光线变化，已重新校准','');draw();return;}
   if(state==='idle'){
     if(m>S.motion){
